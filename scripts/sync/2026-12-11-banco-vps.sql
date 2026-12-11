@@ -10,10 +10,9 @@ BEGIN
   IF to_regclass('public.patients') IS NULL OR to_regclass('public.hospital_units') IS NULL OR to_regclass('public.user_roles') IS NULL THEN
     RAISE EXCEPTION 'Faltam tabelas base (patients, hospital_units, user_roles)';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'can_access_unit_row')
-     AND NOT (EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'is_platform_admin')
-              AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'user_can_access_hospital_unit')) THEN
-    RAISE EXCEPTION 'Faltam as funções de acesso por unidade (can_access_unit_row ou is_platform_admin + user_can_access_hospital_unit)';
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'is_approved_user')
+     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'is_clinical_staff') THEN
+    RAISE EXCEPTION 'Faltam as funções de acesso do HapMap (is_approved_user, is_clinical_staff)';
   END IF;
 END
 $chk$;
@@ -178,16 +177,15 @@ REVOKE ALL ON FUNCTION public.swap_patient_beds(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.swap_patient_beds(uuid, uuid) TO authenticated;
 
 -- 4) Notas clínicas (estrutura igual à do banco do PassoMed)
+-- No HapMap (uma unidade só) o acesso segue a mesma regra da tabela de pacientes:
+-- lê quem é usuário aprovado; registra quem é aprovado e da equipe clínica.
 DO $acc$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'can_access_unit_row') THEN
     EXECUTE $f$
       CREATE FUNCTION public.can_access_unit_row(_hospital_unit_id uuid)
        RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
-      AS $b$
-        SELECT public.is_platform_admin(auth.uid())
-            OR public.user_can_access_hospital_unit(auth.uid(), _hospital_unit_id);
-      $b$;
+      AS $b$ SELECT public.is_approved_user(auth.uid()); $b$;
     $f$;
   END IF;
 END
@@ -221,7 +219,7 @@ CREATE POLICY "Equipe da unidade lê as notas" ON public.clinical_notes AS PERMI
   USING (public.can_access_unit_row(hospital_unit_id));
 DROP POLICY IF EXISTS "Equipe da unidade registra notas" ON public.clinical_notes;
 CREATE POLICY "Equipe da unidade registra notas" ON public.clinical_notes AS PERMISSIVE FOR INSERT TO authenticated
-  WITH CHECK (public.can_access_unit_row(hospital_unit_id) AND created_by = auth.uid());
+  WITH CHECK (public.can_access_unit_row(hospital_unit_id) AND public.is_clinical_staff(auth.uid()) AND created_by = auth.uid());
 
 CREATE OR REPLACE FUNCTION public.clinical_notes_before_insert()
  RETURNS trigger
