@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
+import { HmGlassTile, BrandMarks } from "@/components/brand/HmGlyph";
 import { whitelabel } from "@/config/whitelabel";
 
 interface LoadingScreenProps {
@@ -182,37 +183,14 @@ export function LoadingScreen({ onComplete, duration = 1400 }: LoadingScreenProp
                 style={{
                   inset: "12%",
                   background:
-                    "radial-gradient(circle, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 70%)",
+                    "radial-gradient(circle, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 70%)",
                   animation: "haloPulse 4s ease-in-out infinite",
                 }}
               />
 
 
               {/* Losango */}
-              <div
-                aria-label="HapMap"
-                className="w-[68%] h-[68%] bg-white flex items-center justify-center rounded-[28%]"
-                style={{
-                  transform: "rotate(42deg)",
-                  boxShadow:
-                    "0 20px 40px -12px rgba(0,0,0,0.35), inset 0 2px 8px rgba(1,59,166,0.08)",
-                }}
-              >
-                <div
-                  className="w-[80%] h-[80%] bg-gradient-to-br from-[#013ba6] via-[#0146bd] to-[#0152d4]"
-                  style={{
-                    transform: "rotate(-42deg)",
-                    WebkitMaskImage: "url(/logo-hm.png)",
-                    maskImage: "url(/logo-hm.png)",
-                    WebkitMaskRepeat: "no-repeat",
-                    maskRepeat: "no-repeat",
-                    WebkitMaskPosition: "center",
-                    maskPosition: "center",
-                    WebkitMaskSize: "contain",
-                    maskSize: "contain",
-                  }}
-                />
-              </div>
+              <HmGlassTile className="h-[62%] w-[62%]" />
             </div>
 
             {/* Wordmark */}
@@ -226,10 +204,7 @@ export function LoadingScreen({ onComplete, duration = 1400 }: LoadingScreenProp
               >
                 map
               </h1>
-              {/* Version as superscript tag */}
-              <span className="absolute -top-1 -right-8 text-[10px] font-medium text-white/60 tracking-[0.15em] border border-white/25 rounded-full px-1.5 py-0.5 uppercase bg-white/5 backdrop-blur-sm">
-                {whitelabel.platform.version}
-              </span>
+              <BrandMarks onDark version={whitelabel.platform.version} className="absolute left-full top-0 ml-2 text-xs" />
             </div>
           </div>
 

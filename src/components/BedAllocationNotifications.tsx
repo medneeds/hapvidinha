@@ -498,7 +498,7 @@ export function BedAllocationNotifications() {
                         Nenhuma informação clínica cadastrada
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        O médico da porta pode adicionar dados clínicos na "Edição Avançada" do paciente
+                        O médico da porta pode adicionar dados clínicos nas notas clínicas do paciente
                       </p>
                     </motion.div>
                   )}
@@ -521,13 +521,13 @@ export function BedAllocationNotifications() {
                       variants={itemVariants}
                     >
                       <InlineClinicalList
-                        title="Hipóteses / Diagnósticos"
+                        title="Hipóteses | Diagnósticos"
                         icon={<Activity className="h-3.5 w-3.5 text-amber-500" />}
                         content={selectedRequest.patient?.diagnoses}
                         accentColor="amber-500"
                       />
                       <InlineClinicalList
-                        title="Antecedentes / Comorbidades"
+                        title="Antecedentes | Comorbidades"
                         icon={<ClipboardList className="h-3.5 w-3.5 text-purple-500" />}
                         content={selectedRequest.patient?.medical_history}
                         accentColor="purple-500"
@@ -546,7 +546,7 @@ export function BedAllocationNotifications() {
                         accentColor="cyan-500"
                       />
                       <InlineClinicalList
-                        title="Programações / Pendências"
+                        title="Programações | Pendências"
                         icon={<AlertCircle className="h-3.5 w-3.5 text-orange-500" />}
                         content={selectedRequest.patient?.pendencies}
                         accentColor="orange-500"
