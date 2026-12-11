@@ -1,10 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { publicUrl } from "@/lib/basePath";
 
 export default function UltrassomProtocolPage() {
   const navigate = useNavigate();
-  const fileUrl = "/documents/protocolo-us.odt";
+  const fileUrl = publicUrl("/documents/protocolo-us.odt");
 
   const handleDownload = () => {
     const link = document.createElement("a");

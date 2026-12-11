@@ -1,10 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { publicUrl } from "@/lib/basePath";
 
 export default function SepsisProtocolPage() {
   const navigate = useNavigate();
-  const pdfUrl = "/documents/protocolo-sepse-adulto.pdf";
+  const pdfUrl = publicUrl("/documents/protocolo-sepse-adulto.pdf");
 
   const handleDownload = () => {
     const link = document.createElement('a');

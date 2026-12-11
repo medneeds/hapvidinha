@@ -5,6 +5,9 @@ import { componentTagger } from "lovable-tagger";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  // Publicado sob /hapmap (ver src/lib/basePath.ts); o index.html também é copiado para a raiz de dist.
+  base: "/hapmap/",
+  build: { outDir: "dist/hapmap" },
   server: {
     host: "::",
     port: 8080,

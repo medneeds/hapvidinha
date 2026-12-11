@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, type PDFFont } from "pdf-lib";
 import layout from "./hemoLayout.json";
 import { HEMO_DOCS, type HemoDocKey } from "./hemoRequest";
 import { drawSpot, type DocLayout } from "./pdfOverlay";
+import { publicUrl } from "@/lib/basePath";
 
 export { toPrintable } from "./pdfOverlay";
 
@@ -13,7 +14,7 @@ export { toPrintable } from "./pdfOverlay";
 type FetchFile = (file: string) => Promise<ArrayBuffer>;
 
 const fetchOriginal: FetchFile = async (file) => {
-  const res = await fetch(`/documents/hemoderivados/${file}`);
+  const res = await fetch(publicUrl(`/documents/hemoderivados/${file}`));
   if (!res.ok) throw new Error(`Não foi possível abrir o documento ${file}.`);
   return res.arrayBuffer();
 };

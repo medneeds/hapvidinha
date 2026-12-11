@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ROUTER_BASENAME } from "@/lib/basePath";
 
 // Validação com uppercase obrigatório e senha alfanumérica de 6 dígitos
 const signUpSchema = z.object({
@@ -148,7 +149,7 @@ export function IndividualSignUpForm({
     try {
       const validated = signUpSchema.parse(formData);
       
-      const redirectUrl = `${window.location.origin}/`;
+      const redirectUrl = `${window.location.origin}${ROUTER_BASENAME}/`;
       const internalEmail = `${validated.username.toLowerCase()}@sistema.local`;
       
       // Create user with Supabase Auth

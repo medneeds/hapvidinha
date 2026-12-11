@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import layout from "./sepsisLayout.json";
 import { drawSpot, type Spot } from "./pdfOverlay";
+import { publicUrl } from "@/lib/basePath";
 
 /**
  * "Ficha do Gerenciamento do Protocolo de Sepse Adulto": the protocol data is written over the
@@ -220,7 +221,7 @@ export const SEPSIS_FICHA_PAGES = [
 
 type FetchFile = (file: string) => Promise<ArrayBuffer>;
 const fetchOriginal: FetchFile = async (file) => {
-  const res = await fetch(`/documents/${file}`);
+  const res = await fetch(publicUrl(`/documents/${file}`));
   if (!res.ok) throw new Error("Não foi possível abrir a ficha original do protocolo de sepse.");
   return res.arrayBuffer();
 };

@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { publicUrl } from "@/lib/basePath";
 
 // Validação: username só aceita letras maiúsculas (A-Z) e números
 const loginSchema = z.object({
@@ -39,7 +40,7 @@ const loginSchema = z.object({
 
 type AuthMode = "login" | "individual-signup" | "forgot-password";
 
-const AUTH_PHOTOS = [1, 2, 3, 4, 5].map((n) => `/login-bg-${n}.jpg`);
+const AUTH_PHOTOS = [1, 2, 3, 4, 5].map((n) => publicUrl(`/login-bg-${n}.jpg`));
 
 /** Fundo do login: fotos que se alternam devagar, começando de uma diferente a cada visita. */
 function AuthPhoto() {

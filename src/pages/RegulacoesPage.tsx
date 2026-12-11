@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
+import { publicUrl } from "@/lib/basePath";
 
 export default function RegulacoesPage() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -30,7 +31,7 @@ export default function RegulacoesPage() {
 
   const handleDownload = (fileName: string) => {
     const link = document.createElement('a');
-    link.href = `/documents/regulacoes-sus/${fileName}`;
+    link.href = publicUrl(`/documents/regulacoes-sus/${fileName}`);
     link.download = fileName;
     document.body.appendChild(link);
     link.click();

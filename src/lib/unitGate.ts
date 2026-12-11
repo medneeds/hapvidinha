@@ -7,6 +7,8 @@
  * endereços o login abre direto. É um filtro de cortesia — a proteção dos
  * dados continua sendo o usuário e a senha de cada profissional.
  */
+import { ROUTER_BASENAME } from "@/lib/basePath";
+
 const UNIT_SLUG = "hapmap";
 const CODE_HASH = "de259891f38a45e986ea41f205cf9f27fcf2ef51d6dd981794a4d5056876ff3f";
 const STORAGE_KEY = `passomed.unit-access.${UNIT_SLUG}`;
@@ -15,8 +17,12 @@ const GATED_HOST = "hapmap.passomed.com.br";
 export const UNIT_SELECT_URL = `https://www.passomed.com.br/entrar?unidade=${UNIT_SLUG}`;
 export const SWITCH_UNIT_URL = "https://www.passomed.com.br/entrar";
 
+/** Endereços do PassoMed que repassam /hapmap para a VPS (vercel.json do PassoMed). */
+const PASSOMED_HOSTS = ["passomed.com.br", "www.passomed.com.br"];
+
 export function isGatedHost(hostname: string = window.location.hostname): boolean {
-  return hostname.toLowerCase() === GATED_HOST;
+  const host = hostname.toLowerCase();
+  return host === GATED_HOST || (PASSOMED_HOSTS.includes(host) && ROUTER_BASENAME !== "");
 }
 
 /** true quando o visitante pode ver o login. Consome o ?k= do endereço. */

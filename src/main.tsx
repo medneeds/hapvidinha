@@ -11,11 +11,12 @@ import "@fontsource/comfortaa/300.css";
 import "@fontsource/comfortaa/400.css";
 import "@fontsource/comfortaa/700.css";
 import "./index.css";
+import { ROUTER_BASENAME } from "@/lib/basePath";
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-      <BrowserRouter>
+      <BrowserRouter basename={ROUTER_BASENAME}>
         <AuthProvider>
           <HospitalProvider>
             <DepartmentProvider>

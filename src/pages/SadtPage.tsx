@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
+import { publicUrl } from "@/lib/basePath";
 
 export default function SadtPage() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -18,7 +19,7 @@ export default function SadtPage() {
 
   const handleDownload = (fileName: string) => {
     const link = document.createElement('a');
-    link.href = `/documents/sadt/${fileName}`;
+    link.href = publicUrl(`/documents/sadt/${fileName}`);
     link.download = fileName;
     document.body.appendChild(link);
     link.click();

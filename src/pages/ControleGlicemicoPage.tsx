@@ -3,10 +3,11 @@ import { ArrowLeft, Download, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { publicUrl } from "@/lib/basePath";
 
 export default function ControleGlicemicoPage() {
   const navigate = useNavigate();
-  const pdfUrl = "/documents/protocolo-controle-glicemico.pdf";
+  const pdfUrl = publicUrl("/documents/protocolo-controle-glicemico.pdf");
 
   const handleDownload = () => {
     const link = document.createElement('a');

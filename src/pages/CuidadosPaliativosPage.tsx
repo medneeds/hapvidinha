@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { publicUrl } from "@/lib/basePath";
 
 export default function CuidadosPaliativosPage() {
   const navigate = useNavigate();
-  const docUrl = "/documents/termo-cuidados-paliativos.docx";
+  const docUrl = publicUrl("/documents/termo-cuidados-paliativos.docx");
 
   const handleDownload = () => {
     const link = document.createElement('a');

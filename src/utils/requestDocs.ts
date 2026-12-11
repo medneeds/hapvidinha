@@ -6,6 +6,7 @@ import { escapeHtml } from "@/utils/escapeHtml";
 import { drawSpot, type DocLayout } from "@/utils/pdfOverlay";
 import { TREATMENT_KINDS, type TreatmentKind } from "@/data/requestTemplates";
 import layout from "./tcLayout.json";
+import { publicUrl } from "@/lib/basePath";
 
 /**
  * Documentos e solicitações do paciente.
@@ -65,7 +66,7 @@ export async function generateTcPdf(keys: string[], values: Record<string, strin
   for (const { key } of TC_DOCS) {
     if (!keys.includes(key)) continue;
     const doc = docs[key];
-    const res = await fetch(`/documents/tomografias/${doc.file}`);
+    const res = await fetch(publicUrl(`/documents/tomografias/${doc.file}`));
     if (!res.ok) throw new Error(`Não foi possível abrir o formulário ${doc.file}.`);
     const src = await PDFDocument.load(await res.arrayBuffer());
     const pages = await out.copyPages(src, src.getPageIndices());

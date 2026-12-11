@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { AppPageHeader } from "@/components/AppPageHeader";
 import termoConsentimentoGuaras from "@/assets/documents/termo-consentimento-guaras.pdf.asset.json";
 import { downloadTermoRecusa } from "@/utils/termoRecusa";
+import { publicUrl } from "@/lib/basePath";
 
 
 export default function DocumentsPage() {
@@ -158,12 +159,12 @@ export default function DocumentsPage() {
     {
       id: "admissao", title: "Modelo de Admissão / Evolução", tag: "Modelo", icon: Sparkles,
       description: "Modelo padronizado para admissão e evolução médica",
-      run: () => downloadFile("/documents/modelo-admissao-evolucao-hapmap.odt", "MODELO_DE_ADMISSÃO-EVOLUÇÃO_-_HAPMAP.odt"),
+      run: () => downloadFile(publicUrl("/documents/modelo-admissao-evolucao-hapmap.odt"), "MODELO_DE_ADMISSÃO-EVOLUÇÃO_-_HAPMAP.odt"),
     },
     {
       id: "evolucao-uti", title: "Evolução Médica UTI Adulto", tag: "UTI", icon: Activity,
       description: "Modelo estruturado para evolução diária da UTI Adulto",
-      run: () => downloadFile("/documents/evolucao-medica-rotina-uti.docx", "EVOLUCAO_MEDICA_UTI_ADULTO.docx"),
+      run: () => downloadFile(publicUrl("/documents/evolucao-medica-rotina-uti.docx"), "EVOLUCAO_MEDICA_UTI_ADULTO.docx"),
     },
     {
       id: "consentimento", title: "Termo de Consentimento Livre e Esclarecido", tag: "Termo", icon: FileCheck,
