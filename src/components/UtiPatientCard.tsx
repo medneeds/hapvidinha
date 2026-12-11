@@ -1,4 +1,10 @@
+import { SMART_ADMISSION_EVENT } from "@/utils/patientBank";
 import { Patient } from "@/types/patient";
+import { getPatientAgeDisplay } from "@/utils/ageDisplay";
+import { ComorbidityTemplates, CopyMini, ItemStatusButton, PatientTimelineButton, QuickTemplates, QUICK_ALLERGIES, QUICK_DEVICES, QUICK_DIAGNOSES, QUICK_EXAMS, QUICK_PLAN, QUICK_SPECIALTIES } from "@/components/patient-card/ColumnExtras";
+import { PatientDocumentsDialog } from "./PatientDocumentsDialog";
+import { PatientMovementSheet } from "./PatientMovementSheet";
+import { ClinicalNotesPanel } from "@/components/clinical-notes/ClinicalNotesPanel";
 import { useState, useRef, useEffect, useMemo, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Edit, ChevronDown, ChevronRight, MoreVertical, Check, X, Plus, GripVertical, Trash2, AlertTriangle, Stethoscope, ClipboardList, Clock, FileText, FolderOpen, Pill, Activity, Heart, User, Star, Printer, TrendingUp, Skull, ArrowRightLeft, ArrowLeftRight, BedDouble, DoorOpen, UserPlus, FileEdit, FlaskConical, Info, Droplet } from "lucide-react";
@@ -150,6 +156,12 @@ export function UtiPatientCard({
 }: UtiPatientCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  // Alocação vinda do banco de pacientes pode pedir a admissão inteligente deste leito.
+  useEffect(() => {
+    const onOpen = (e: Event) => { if ((e as CustomEvent<{ patientId: string }>).detail?.patientId === patient.id) setInfoOpen(true); };
+    window.addEventListener(SMART_ADMISSION_EVENT, onOpen);
+    return () => window.removeEventListener(SMART_ADMISSION_EVENT, onOpen);
+  }, [patient.id]);
   const { toast } = useToast();
   const [isCollapsed, setIsCollapsed] = useState(true);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -167,6 +179,8 @@ export function UtiPatientCard({
   const displayName = maskName(patient.name, namesHidden);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [hemoOpen, setHemoOpen] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
+  const [movementSheetOpen, setMovementSheetOpen] = useState(false);
   const [sepsisOpen, setSepsisOpen] = useState(false);
 
   // Sync with forceCollapsed prop when it changes
@@ -383,90 +397,48 @@ export function UtiPatientCard({
   // e no canto da linha do paciente (celular).
   const actionControls = (
     <>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsEditDialogOpen(true)}
-                className="h-6 w-6 text-muted-foreground hover:text-primary"
-                title="Edição avançada"
-              >
-                <Edit className="h-3 w-3" />
-              </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-foreground">
                     <MoreVertical className="h-3 w-3" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-popover border shadow-lg z-50 w-48">
-                  {/* Print option */}
+                <DropdownMenuContent align="end" className="sector-menu bg-popover border shadow-lg z-50 w-60" style={{ ["--clinical-glass-tone" as string]: ({ red: "var(--critical)", yellow: "var(--warning)", blue: "var(--stable)" } as Record<string, string>)[patient.sector] || "var(--primary)" }}>
                   {onPrintPatient && (
                     <DropdownMenuItem onClick={() => onPrintPatient(patient.id)}>
-                      <Printer className="h-4 w-4 mr-2" />
-                      Imprimir Caso
+                      <Printer className="h-4 w-4 mr-2 text-muted-foreground" />
+                      Imprimir caso
                     </DropdownMenuItem>
                   )}
-                  {patient.name && (
-                    <DropdownMenuItem onClick={() => setReportDialogOpen(true)}>
-                      <FileEdit className="h-4 w-4 mr-2 text-primary" />
-                      Emitir Relatório
-                    </DropdownMenuItem>
-                  )}
-                  {patient.name && (
-                    <DropdownMenuItem onClick={() => setHemoOpen(true)}>
-                      <Droplet className="h-4 w-4 mr-2 text-critical" />
-                      Solicitar Hemocomponentes
-                    </DropdownMenuItem>
-                  )}
-                  {patient.name && (
-                    <DropdownMenuItem onClick={() => setSepsisOpen(true)}>
-                      <Activity className="h-4 w-4 mr-2 text-critical" />
-                      Abrir Protocolo Sepse
-                    </DropdownMenuItem>
-                  )}
-
-                  {/* Mark as vacant - always visible for occupied beds */}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => handleToggleVacancy(true)}>
-                    <DoorOpen className="h-4 w-4 mr-2 text-muted-foreground" />
-                    Marcar como Vago
-                  </DropdownMenuItem>
-                  
-                  {/* Only show movement options if patient has data */}
                   {patient.name && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuLabel className="text-xs text-muted-foreground">Realocação</DropdownMenuLabel>
-                      
                       <DropdownMenuItem onClick={() => setIsReallocationDialogOpen(true)}>
-                        <BedDouble className="h-4 w-4 mr-2 text-blue-500" />
-                        Realocar Leito/UTI
+                        <BedDouble className="h-4 w-4 mr-2 text-muted-foreground" />
+                        Realocação
                       </DropdownMenuItem>
-                      
                       {canMove && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuLabel className="text-xs text-muted-foreground">Movimentações</DropdownMenuLabel>
-
-                          <DropdownMenuItem onClick={() => handleMovement("ALTA")}>
-                            <TrendingUp className="h-4 w-4 mr-2 text-green-500" />
-                            Alta
-                          </DropdownMenuItem>
-
-                          <DropdownMenuItem onClick={() => handleMovement("TRANSFERÊNCIA")}>
-                            <ArrowLeftRight className="h-4 w-4 mr-2 text-blue-500" />
-                            Transferência
-                          </DropdownMenuItem>
-
-                          <DropdownMenuItem onClick={() => handleMovement("ÓBITO")}>
-                            <Skull className="h-4 w-4 mr-2 text-red-500" />
-                            Óbito
-                          </DropdownMenuItem>
-                        </>
+                        <DropdownMenuItem onClick={() => setMovementSheetOpen(true)}>
+                          <ArrowLeftRight className="h-4 w-4 mr-2 text-muted-foreground" />
+                          Movimentação
+                        </DropdownMenuItem>
                       )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => setDocsOpen(true)}>
+                        <FolderOpen className="h-4 w-4 mr-2 text-muted-foreground" />
+                        Documentos e solicitações
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSepsisOpen(true)}>
+                        <Activity className="h-4 w-4 mr-2 text-muted-foreground" />
+                        Protocolo Sepse
+                      </DropdownMenuItem>
                     </>
                   )}
-                  
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => handleToggleVacancy(true)}>
+                    <DoorOpen className="h-4 w-4 mr-2 text-muted-foreground" />
+                    Esvaziar leito
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <CollapsibleTrigger asChild>
@@ -569,52 +541,59 @@ export function UtiPatientCard({
                     colorVariant={colorVariant}
                     />
                   )}
+                  {!namesHidden && <CopyMini text={patient.name || ""} label="Nome" onCopy={copyText} />}
                   <button
                     type="button"
                     onClick={() => setInfoOpen(true)}
-                    className="shrink-0 -ml-1 h-5 w-5 inline-flex items-center justify-center rounded text-muted-foreground/70 hover:text-primary hover:bg-primary/10 transition-colors print:hidden"
-                    title="Ver informações administrativas"
+                    className="shrink-0 -ml-1 h-5 w-5 inline-flex items-center justify-center rounded card-mini-action text-muted-foreground/70 transition-colors print:hidden"
+                    title="Admissão inteligente e dados administrativos"
                   >
                     <Info className="h-3 w-3" />
                   </button>
                   {/* Birth date (DN) */}
-                  <div className="shrink-0 flex items-center gap-1 text-[10px] md:text-xs text-muted-foreground">
-                    <span className="font-semibold opacity-70">DN:</span>
-                    <InlineEditableField
-                      value={patient.birthDate || ""}
-                      onUpdate={(v) => handleUpdateField("birthDate", v)}
-                      placeholder="DD/MM/AAAA"
-                      className="w-[78px] text-center"
-                    colorVariant={colorVariant}
-                    />
+                  {/* DN, idade, PRONT. e ATEND. andam juntos: ou cabem na linha do nome, ou descem inteiros
+                      para uma segunda linha (nunca metade em cada), para o cabeçalho não quebrar torto. */}
+                  <div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 md:gap-x-3">
+  <div className="shrink-0 flex items-center gap-1 text-[10px] md:text-xs text-muted-foreground">
+                      <span className="font-semibold opacity-70">DN:</span>
+                      <InlineEditableField
+                        value={patient.birthDate || ""}
+                        onUpdate={(v) => handleUpdateField("birthDate", v)}
+                        placeholder="DD/MM/AAAA"
+                        className="w-[78px] text-center"
+                      colorVariant={colorVariant}
+                      />
+                      <CopyMini text={patient.birthDate || ""} label="Data de nascimento" onCopy={copyText} />
+                    </div>
+                    {/* Age - auto-calculated when birthDate exists */}
+                    <div className="shrink-0 flex items-center gap-1 text-[10px] md:text-xs text-muted-foreground">
+                      {patient.birthDate ? (
+                        (() => {
+                          const detailed = calculateDetailedAge(patient.birthDate);
+                          const formatted = formatDetailedAge(detailed);
+                          return formatted ? (
+                            <span className="font-semibold tabular-nums">{formatted}</span>
+                          ) : (
+                            <span className="opacity-50">—</span>
+                          );
+                        })()
+                      ) : (
+                        <>
+                          <InlineEditableField
+                            value={String(patient.age || "").replace(/\s*anos?\s*$/i, "")}
+                            onUpdate={(v) => handleUpdateField("age", v)}
+                            placeholder="IDADE"
+                            className="w-8 text-center"
+                          colorVariant={colorVariant}
+                          />
+                          {patient.age && <span>anos</span>}
+                        </>
+                      )}
+                      <CopyMini text={getPatientAgeDisplay(patient)} label="Idade" onCopy={copyText} />
+                    </div>
+                    {/* PRONT. / ATEND. — logo após a idade */}
+                    <AdminIdentifiers patient={patient} onCopy={copyText} />
                   </div>
-                  {/* Age - auto-calculated when birthDate exists */}
-                  <div className="shrink-0 flex items-center gap-1 text-[10px] md:text-xs text-muted-foreground">
-                    {patient.birthDate ? (
-                      (() => {
-                        const detailed = calculateDetailedAge(patient.birthDate);
-                        const formatted = formatDetailedAge(detailed);
-                        return formatted ? (
-                          <span className="font-semibold tabular-nums">{formatted}</span>
-                        ) : (
-                          <span className="opacity-50">—</span>
-                        );
-                      })()
-                    ) : (
-                      <>
-                        <InlineEditableField
-                          value={String(patient.age || "").replace(/\s*anos?\s*$/i, "")}
-                          onUpdate={(v) => handleUpdateField("age", v)}
-                          placeholder="IDADE"
-                          className="w-8 text-center"
-                        colorVariant={colorVariant}
-                        />
-                        {patient.age && <span>anos</span>}
-                      </>
-                    )}
-                  </div>
-                  {/* PRONT. / ATEND. — logo após a idade */}
-                  <AdminIdentifiers patient={patient} onCopy={copyText} />
                 </div>
                 {/* Ações (celular): no canto da linha do paciente */}
                 <div className="md:hidden ml-auto flex items-center gap-0.5 shrink-0 print:hidden">
@@ -705,7 +684,8 @@ export function UtiPatientCard({
                     <InlineEditableArray
                       items={diagnosticos}
                       onUpdate={(items) => handleUpdateField("diagnoses", items)}
-                      label="Hipóteses / Diagnósticos"
+                      label="Hipóteses | Diagnósticos"
+                      headerActions={<QuickTemplates title="Hipóteses frequentes" groups={QUICK_DIAGNOSES} items={diagnosticos} onChange={(items) => handleUpdateField("diagnoses", items)} wide />}
                       icon={<Stethoscope className={cn("h-2.5 w-2.5", colors.col1Icon)} />}
                       iconColorClass={colors.col1Icon}
                       alwaysShowAll
@@ -724,7 +704,8 @@ export function UtiPatientCard({
                     <InlineEditableArray
                       items={antecedentes}
                       onUpdate={(items) => handleUpdateField("medicalHistory", items)}
-                      label="Antecedentes / Comorbidades"
+                      label="Antecedentes | Comorbidades"
+                      headerActions={<ComorbidityTemplates items={antecedentes} onChange={(items) => handleUpdateField("medicalHistory", items)} />}
                       icon={<Activity className={cn("h-2.5 w-2.5", colors.col2Icon)} />}
                       iconColorClass={colors.col2Icon}
                       alwaysShowAll
@@ -743,7 +724,12 @@ export function UtiPatientCard({
                     <InlineEditableArray
                       items={exames}
                       onUpdate={(items) => handleUpdateField("relevantExams", items)}
-                      label="Exames"
+                      label="Exames Complementares"
+                      headerActions={<QuickTemplates title="Exames frequentes" groups={QUICK_EXAMS} items={exames} onChange={(items) => handleUpdateField("relevantExams", items)} />}
+                      renderItemActions={(item, index) => (
+                        <ItemStatusButton item={item} pendingLabel="Solicitado" doneLabel="Realizado"
+                          onChange={(next) => handleUpdateField("relevantExams", exames.map((it, i) => (i === index ? next : it)))} />
+                      )}
                       icon={<FlaskConical className={cn("h-2.5 w-2.5", colors.col2Icon)} />}
                       iconColorClass={colors.col2Icon}
                       alwaysShowAll
@@ -760,6 +746,11 @@ export function UtiPatientCard({
                       items={condutasDia}
                       onUpdate={(items) => handleUpdateField("utiDailyConducts", items)}
                       label="Plano Terapêutico"
+                      headerActions={<QuickTemplates title="Condutas frequentes" groups={QUICK_PLAN} items={condutasDia} onChange={(items) => handleUpdateField("utiDailyConducts", items)} />}
+                      renderItemActions={(item, index) => (
+                        <ItemStatusButton item={item} doneLabel="Feito"
+                          onChange={(next) => handleUpdateField("utiDailyConducts", condutasDia.map((it, i) => (i === index ? next : it)))} />
+                      )}
                       icon={<FileText className={cn("h-2.5 w-2.5", colors.col3Icon)} />}
                       iconColorClass={colors.col3Icon}
                       alwaysShowAll
@@ -778,7 +769,12 @@ export function UtiPatientCard({
                     <InlineEditableArray
                       items={pendencias}
                       onUpdate={(items) => handleUpdateField("pendencies", items)}
-                      label="Programações / Pendências"
+                      label="Programações | Pendências"
+                      headerActions={<PatientTimelineButton patientId={patient.id} patientName={patient.name} />}
+                      renderItemActions={(item, index) => (
+                        <ItemStatusButton item={item}
+                          onChange={(next) => handleUpdateField("pendencies", pendencias.map((it, i) => (i === index ? next : it)))} />
+                      )}
                       icon={<ClipboardList className={cn("h-2.5 w-2.5", colors.col4Icon)} />}
                       iconColorClass={colors.col4Icon}
                       alwaysShowAll
@@ -821,6 +817,7 @@ export function UtiPatientCard({
                     items={dispositivos}
                     onUpdate={(items) => handleUpdateField("utiDevices", items)}
                     label="DISPOSITIVOS"
+                    headerActions={<QuickTemplates title="Dispositivos frequentes" groups={QUICK_DEVICES} items={dispositivos} onChange={(items) => handleUpdateField("utiDevices", items)} loose />}
                     colorClass="bg-red-50/50 dark:bg-red-900/10 border border-red-200/30 dark:border-red-800/20"
                     alwaysShowAll
                     highlightColorVariant={colorVariant}
@@ -829,6 +826,7 @@ export function UtiPatientCard({
                     items={alergias}
                     onUpdate={(items) => handleUpdateField("utiAllergies", items)}
                     label="ALERGIAS"
+                    headerActions={<QuickTemplates title="Alergias frequentes" groups={QUICK_ALLERGIES} items={alergias} onChange={(items) => handleUpdateField("utiAllergies", items)} loose />}
                     colorClass="bg-red-50/50 dark:bg-red-900/10 border border-red-200/30 dark:border-red-800/20"
                     alwaysShowAll
                     highlightColorVariant={colorVariant}
@@ -836,7 +834,7 @@ export function UtiPatientCard({
                   <InlineEditableArray
                     items={culturasAtb}
                     onUpdate={(items) => handleUpdateField("utiCulturesAntibiotics", items)}
-                    label="CULTURAS / ATB"
+                    label="CULTURAS | ATB"
                     icon={<Pill className="h-3 w-3 text-red-400" />}
                     colorClass="bg-red-50/50 dark:bg-red-900/10 border border-red-200/30 dark:border-red-800/20"
                     alwaysShowAll
@@ -856,6 +854,7 @@ export function UtiPatientCard({
                     items={especialidades}
                     onUpdate={(items) => handleUpdateField("utiSpecialties", items)}
                     label="ESPECIALIDADES"
+                    headerActions={<QuickTemplates title="Especialidades em acompanhamento" groups={QUICK_SPECIALTIES} items={especialidades} onChange={(items) => handleUpdateField("utiSpecialties", items)} wide />}
                     colorClass="bg-muted/50 border border-border/50"
                     alwaysShowAll
                     highlightColorVariant={colorVariant}
@@ -864,21 +863,12 @@ export function UtiPatientCard({
                 </div>
               </div>
 
-              {/* 📝 HISTÓRIA - Admission history */}
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <FileText className="h-3.5 w-3.5 text-slate-400" />
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider">HISTÓRIA ADMISSIONAL</span>
-                </div>
-                <div className="bg-muted/30 border border-border/30 rounded-md p-2">
-                  <InlineEditableTextarea
-                    value={patient.admissionHistory || ""}
-                    onUpdate={(v) => handleUpdateField("admissionHistory", v)}
-                    placeholder="HISTÓRIA ADMISSIONAL / ANAMNESE..."
-                    colorVariant={colorVariant}
-                  />
-                </div>
-              </div>
+              {/* Notas clínicas (substituem o campo único de história admissional) */}
+              <ClinicalNotesPanel
+                patientId={patient.id}
+                isVacant={!!patient.isVacant || !String(patient.name ?? "").trim()}
+                legacyAdmission={patient.admissionHistory}
+              />
 
               {/* 📁 ADMINISTRATIVO */}
               <div className="space-y-2">
@@ -972,6 +962,18 @@ export function UtiPatientCard({
         <PatientReportDialog patient={patient} open={reportDialogOpen} onOpenChange={setReportDialogOpen} />
       )}
       {patient.name && <HemoRequestDialog patient={patient} open={hemoOpen} onOpenChange={setHemoOpen} />}
+      {patient.name && docsOpen && (
+        <PatientDocumentsDialog patient={patient} open={docsOpen} onOpenChange={setDocsOpen} onOpenHemo={() => setHemoOpen(true)} onOpenSepsis={() => setSepsisOpen(true)} onOpenReport={() => setReportDialogOpen(true)} />
+      )}
+      {movementSheetOpen && (
+        <PatientMovementSheet
+          patient={patient}
+          open={movementSheetOpen}
+          onOpenChange={setMovementSheetOpen}
+          department="UTI"
+          onMovementSuccess={handleMovementSuccess}
+        />
+      )}
       {patient.name && <SepsisProtocolLauncher patient={patient} open={sepsisOpen} onOpenChange={setSepsisOpen} />}
     </>
   );

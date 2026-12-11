@@ -1,4 +1,10 @@
-import { Sun, Moon } from "lucide-react";
+import { PatientBankPanel } from "@/components/PatientBankPanel";
+import { UserRoundSearch } from "lucide-react";
+import { HmGlyph, BrandMarks } from "@/components/brand/HmGlyph";
+import { whitelabel } from "@/config/whitelabel";
+import { Sun, Moon, ChevronDown, ChevronLeft, ChevronRight, Utensils, X as XIcon, CalendarClock, LockKeyhole } from "lucide-react";
+import type { Patient } from "@/types/patient";
+import { DietReleaseDialog } from "@/components/DietReleaseDialog";
 import { useTheme } from "next-themes";
 import {
   LayoutDashboard,
@@ -17,7 +23,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { verifyAdminPanelPassword } from "@/utils/adminPanelPassword";
@@ -55,6 +61,8 @@ type NavItem = {
   action?: "checklist" | "notes" | "codes" | "password" | "signout";
   badge?: number;
   danger?: boolean;
+  /** Recurso com cadeado (acesso por senha ou liberação): o cadeado aparece sempre. */
+  locked?: boolean;
 };
 
 type NavGroup = {
@@ -66,13 +74,6 @@ type NavGroup = {
   requiresPassword?: boolean;
 };
 
-const REPOSITORY_USER_IDS = [
-  "a84c5c12-9c26-4075-b6c9-8172ab40cd7f", // Pedro Rebouças
-  "0a793d7d-7f5d-402b-8f69-ad33edf6d5d4", // Marcio Serra
-  "988e9a9a-a04e-406a-93ea-5dc579ed34f8", // Artur Batista
-  "a81bfb8e-0740-4dff-a4a7-eb47edc4b34b", // Leandro de Araujo Albuquerque
-  "7bd2b654-d680-4b85-a9b8-40597a7ee584", // Luciara Cunha Duarte
-];
 
 /**
  * Navegação principal no cabeçalho (substitui a sidebar).
@@ -80,6 +81,29 @@ const REPOSITORY_USER_IDS = [
  * Ícones agrupados por tipo: dica ao passar o mouse + menu descritivo ao clicar.
  * No celular, um único botão abre as opções funcionais; conta e tema ficam à direita.
  */
+const RAIL_KEY = "hapmap.rail-open";
+const RAIL_CLOSED_W = "3.5rem";
+const RAIL_OPEN_W = "14.5rem";
+const DOCS_PANEL_W = "17.5rem";
+const DOCS_ROW =
+  "flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-[11px] font-semibold tracking-wide text-sidebar-foreground/70 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-foreground";
+const DOC_CATEGORIES: [string, string][] = [
+  ["Protocolo Sepse", "/sepsis-protocol"], ["Protocolo US", "/documents/protocolo-us"], ["Controle glicêmico", "/documents/controle-glicemico"],
+  ["Cuidados paliativos", "/documents/cuidados-paliativos"], ["Fluxo de paliativação", "/documents/fluxo-paliativacao"], ["Tomografias", "/documents/tomografias"],
+  ["Listas OPME", "/documents/opme"], ["Hemoderivados", "/documents/hemoderivados"], ["Regulações SUS", "/documents/regulacoes"],
+  ["Alto custo", "/documents/alto-custo"], ["SADT", "/documents/sadt"], ["Priorização cirúrgica", "/documents/priorizacao-cirurgica"],
+];
+/** Paciente em branco para a solicitação de dieta avulsa (nome e leito são preenchidos à mão). */
+const LOOSE_PATIENT = { id: "avulsa", name: "", bedNumber: "", sector: "", isVacant: false } as unknown as Patient;
+const TOOLS_RAIL_W = "3.25rem";
+const TOOLS_RAIL_OPEN_W = "13.5rem";
+const TOOLS_KEY = "hapmap.tools-open";
+/** Alça de expandir/recolher, presa na borda interna da coluna. */
+const RAIL_HANDLE =
+  "absolute top-[32px] z-10 flex h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-background text-sidebar-foreground/60 shadow-sm transition-all duration-200 hover:scale-110 hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const RAIL_BUTTON =
+  "relative inline-flex h-9 w-9 items-center justify-center rounded-xl text-sidebar-foreground/65 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+
 export function AppTopNav() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -91,6 +115,7 @@ export function AppTopNav() {
   const { pendingCount: pendingResets } = usePendingPasswordResets();
 
   const [showChecklist, setShowChecklist] = useState(false);
+  const [showBank, setShowBank] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [showCodes, setShowCodes] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -99,6 +124,31 @@ export function AppTopNav() {
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
 
+  // Trilho lateral: estreito (só ícones) por padrão; a escolha fica guardada no navegador.
+  const [railOpen, setRailOpen] = useState<boolean>(() => {
+    try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; }
+  });
+  const [docsOpen, setDocsOpen] = useState(false);
+  const [looseDietOpen, setLooseDietOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState<boolean>(() => {
+    try { return localStorage.getItem(TOOLS_KEY) === "1"; } catch { return false; }
+  });
+  const toggleTools = () => setToolsOpen((v) => {
+    try { localStorage.setItem(TOOLS_KEY, v ? "0" : "1"); } catch { /* sem armazenamento: segue só na sessão */ }
+    return !v;
+  });
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--app-rail-w", isMobile ? "0px" : `calc(${railOpen ? RAIL_OPEN_W : RAIL_CLOSED_W} + ${docsOpen ? DOCS_PANEL_W : "0px"})`);
+    root.style.setProperty("--app-rail-r", "0px");
+    return () => { root.style.removeProperty("--app-rail-w"); root.style.removeProperty("--app-rail-r"); };
+  }, [railOpen, docsOpen, isMobile]);
+  const toggleRail = () => setRailOpen((v) => {
+    try { localStorage.setItem(RAIL_KEY, v ? "0" : "1"); } catch { /* sem armazenamento: segue só na sessão */ }
+    return !v;
+  });
+
   const isGestorMaster = role === "admin";
   const isDoorUser = role === "porta";
   const isRecepcao = role === "recepcao";
@@ -106,7 +156,8 @@ export function AppTopNav() {
   // Every user navigates the clinical areas (Mapa, Movimentações, Documentos);
   // only the admin panel stays restricted.
   const noAdminPanel = isDoorUser || isRecepcao || isEnfermagem;
-  const canAccessRepository = !!user && REPOSITORY_USER_IDS.includes(user.id);
+  // Repositório do setor: disponível para toda a equipe com acesso à unidade.
+  const canAccessRepository = !!user;
 
   const groups: NavGroup[] = [];
 
@@ -129,7 +180,7 @@ export function AppTopNav() {
     items: [
       { name: "DOCUMENTOS", description: "Modelos e formulários clínicos", icon: FolderOpen, link: "/documents" },
       ...(canAccessRepository
-        ? [{ name: "REPOSITÓRIO", description: "Arquivos compartilhados do hospital", icon: FolderArchive, link: "/repositorio" }]
+        ? [{ name: "REPOSITÓRIO", description: "Arquivos do setor, por pasta, paciente e data", icon: FolderArchive, link: "/repositorio" }]
         : []),
     ],
   });
@@ -143,6 +194,16 @@ export function AppTopNav() {
       { name: "CHECKLIST", description: "Tarefas pendentes da unidade", icon: ClipboardCheck, action: "checklist", badge: pendingChecklist || undefined },
       { name: "ANOTAÇÕES", description: "Notas rápidas do plantão", icon: StickyNote, action: "notes" },
       { name: "CÓDIGOS & PROCEDIMENTOS", description: "Consulta de códigos médicos", icon: BookOpen, action: "codes" },
+    ],
+  });
+
+  groups.push({
+    key: "escalas",
+    title: "ESCALAS",
+    description: "Escala do setor, com acesso por senha",
+    icon: CalendarClock,
+    items: [
+      { name: "ESCALAS (MEDNEEDS)", description: "Escala do setor, com a lógica do MedNeeds · acesso por senha", icon: CalendarClock, link: "/escalas", locked: true },
     ],
   });
 
@@ -186,6 +247,8 @@ export function AppTopNav() {
   };
 
   const runItem = (item: NavItem, group: NavGroup) => {
+    // No computador, "Documentos" abre o painel ao lado do menu em vez de trocar de página.
+    if (item.link === "/documents" && !isMobile) { setDocsOpen((v) => !v); return; }
     if (item.link) {
       if (group.requiresPassword && !isGestorMaster && !adminUnlocked) {
         setPendingNavigation(item.link);
@@ -241,6 +304,7 @@ export function AppTopNav() {
             <p className="text-xs font-semibold leading-tight">{item.name}</p>
             <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">{item.description}</p>
           </div>
+          {item.locked && <LockKeyhole className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Acesso por senha" />}
           {!!item.badge && (
             <span className="ml-auto rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">
               {item.badge}
@@ -251,17 +315,7 @@ export function AppTopNav() {
     });
 
   const logo = (
-    <div
-      aria-label="HapMap"
-      className="h-8 w-8 shrink-0 bg-gradient-to-br from-primary via-primary to-primary/80"
-      style={{
-        filter: "drop-shadow(0 2px 8px hsl(var(--primary) / 0.35))",
-        WebkitMaskImage: "url(/logo-hm.png)", maskImage: "url(/logo-hm.png)",
-        WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat",
-        WebkitMaskPosition: "center", maskPosition: "center",
-        WebkitMaskSize: "contain", maskSize: "contain",
-      }}
-    />
+    <HmGlyph tone="brand" registered={railOpen} className={cn("transition-all duration-200", railOpen ? "w-[62px]" : "w-8")} />
   );
 
   const renderGroupButton = (g: NavGroup) => {
@@ -273,30 +327,24 @@ export function AppTopNav() {
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
-              <button
-                aria-label={g.title}
-                className={cn(
-                  HEADER_ICON_BUTTON,
-                  "relative inline-flex items-center justify-center",
-                  active && "bg-sidebar-accent border-sidebar-foreground/30",
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                {active && <span className="absolute -bottom-[5px] left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-primary" />}
+              <button aria-label={g.title} className={cn(RAIL_BUTTON, active && "bg-sidebar-accent text-sidebar-foreground")}>
+                {active && <span className="absolute -left-[10px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />}
+                <Icon className="h-[18px] w-[18px]" />
+                {g.items.some((i) => i.locked) && <LockKeyhole className="absolute bottom-0.5 right-0.5 h-3 w-3 opacity-70" aria-hidden />}
                 {badge > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-destructive px-1 text-[9px] font-bold leading-4 text-destructive-foreground">
+                  <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 rounded-full bg-destructive px-1 text-[9px] font-bold leading-4 text-destructive-foreground">
                     {badge}
                   </span>
                 )}
               </button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-left">
+          <TooltipContent side="right" className="text-left">
             <p className="text-xs font-semibold">{g.title}</p>
             <p className="text-[11px] text-muted-foreground">{g.description}</p>
           </TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="start" className="w-72 max-h-[75vh] overflow-y-auto">
+        <DropdownMenuContent side="right" align="start" sideOffset={12} className="w-72 max-h-[75vh] overflow-y-auto">
           <DropdownMenuLabel className="text-[10px] tracking-wider text-muted-foreground">{g.title}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {renderItems(g)}
@@ -305,28 +353,95 @@ export function AppTopNav() {
     );
   };
 
-  const renderAccountButton = () => (
+  // Trilho aberto: cada grupo vira uma seção com os itens à vista.
+  const renderGroupSection = (g: NavGroup) => {
+    const active = g.items.some(isItemActive);
+    const long = g.items.length > 4;
+    const open = long ? (openSections[g.key] ?? active) : true;
+    const badge = groupBadge(g);
+    return (
+      <div key={g.key} className="px-2">
+        {long ? (
+          <button
+            onClick={() => setOpenSections((p) => ({ ...p, [g.key]: !open }))}
+            aria-expanded={open}
+            className="flex w-full items-center gap-1 px-2.5 pb-1 pt-3 text-[10px] font-semibold tracking-[0.14em] text-sidebar-foreground/45 hover:text-sidebar-foreground/80 transition-colors"
+          >
+            <span className="flex-1 truncate text-left">{g.title}</span>
+            {!open && badge > 0 && <span className="rounded-full bg-destructive px-1.5 text-[9px] font-bold text-destructive-foreground">{badge}</span>}
+            <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", open && "rotate-180")} />
+          </button>
+        ) : (
+          <p className="px-2.5 pb-1 pt-3 text-[10px] font-semibold tracking-[0.14em] text-sidebar-foreground/45 truncate">{g.title}</p>
+        )}
+        {open && (
+          <div className="space-y-0.5">
+            {g.items.map((item) => {
+              const Icon = item.icon;
+              const itemActive = isItemActive(item);
+              return (
+                <button
+                  key={item.name}
+                  onClick={() => runItem(item, g)}
+                  title={item.description}
+                  className={cn(
+                    "group relative flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-[11px] font-semibold tracking-wide text-sidebar-foreground/70 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                    itemActive && "bg-sidebar-accent text-sidebar-foreground",
+                  )}
+                >
+                  {itemActive && <span className="absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />}
+                  <Icon className="h-4 w-4 shrink-0 opacity-80" />
+                  <span className="flex-1 truncate">{item.name}</span>
+                  {item.locked && <LockKeyhole className="h-3.5 w-3.5 shrink-0 opacity-60" aria-label="Acesso por senha" />}
+                  {!!item.badge && (
+                    <span className="rounded-full bg-destructive px-1.5 text-[9px] font-bold text-destructive-foreground">{item.badge}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderAccountButton = (inRail = false) => (
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <button
-              aria-label="MINHA CONTA"
-              className={cn(
-                HEADER_ICON_BUTTON,
-                "relative inline-flex items-center justify-center rounded-full p-0 text-primary font-bold uppercase overflow-hidden",
-              )}
-            >
-              <span className="text-[11px] leading-none">{initials}</span>
-            </button>
+            {inRail && railOpen ? (
+              <button
+                aria-label="MINHA CONTA"
+                className="flex h-10 w-full items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors duration-200 hover:bg-sidebar-accent"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold uppercase text-primary">{initials}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[11px] font-semibold text-sidebar-foreground">{accountName || "MINHA CONTA"}</span>
+                  <span className="block truncate text-[10px] text-sidebar-foreground/50">Senha e sessão</span>
+                </span>
+              </button>
+            ) : (
+              <button
+                aria-label="MINHA CONTA"
+                className={cn(
+                  inRail
+                    ? "inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 text-primary transition-colors duration-200 hover:bg-primary/25"
+                    : cn(HEADER_ICON_BUTTON, "relative inline-flex items-center justify-center rounded-full p-0 text-primary overflow-hidden"),
+                  "font-bold uppercase",
+                )}
+              >
+                <span className="text-[11px] leading-none">{initials}</span>
+              </button>
+            )}
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-left">
+        <TooltipContent side={inRail ? "right" : "bottom"} className="text-left">
           <p className="text-xs font-semibold">MINHA CONTA</p>
           <p className="text-[11px] text-muted-foreground">{accountName || "Senha e sessão"}</p>
         </TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-72 max-h-[75vh] overflow-y-auto">
+      <DropdownMenuContent side={inRail ? "right" : "bottom"} align="end" sideOffset={inRail ? 12 : 4} className="w-72 max-h-[75vh] overflow-y-auto">
         <DropdownMenuLabel className="text-[10px] tracking-wider text-muted-foreground">MINHA CONTA</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {renderItems(accountGroup)}
@@ -382,19 +497,142 @@ export function AppTopNav() {
             </div>
             {rightCluster}
           </>
-        ) : (
-          <>
-            <div className="app-glass-scope flex items-center gap-1.5 pointer-events-auto">
-              {logo}
-              <div className="h-6 w-px bg-sidebar-border mx-1" />
-              {groups.map((g) => renderGroupButton(g))}
-            </div>
-            {rightCluster}
-          </>
-        )}
+        ) : null}
       </nav>
 
+      {!isMobile && (
+        <aside
+          aria-label="Navegação principal"
+          data-open={railOpen}
+          className="app-rail fixed inset-y-0 left-0 z-[60] flex flex-col print:hidden"
+          style={{ width: railOpen ? RAIL_OPEN_W : RAIL_CLOSED_W }}
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button onClick={toggleRail} aria-label={railOpen ? "Recolher menu" : "Expandir menu"} aria-expanded={railOpen} className={cn(RAIL_HANDLE, "-right-3", !railOpen && "top-[70px]")}>
+                {railOpen ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right"><p className="text-xs">{railOpen ? "Recolher menu" : "Expandir menu"}</p></TooltipContent>
+          </Tooltip>
+          {/* Marca no menu: símbolo com registro e versão no canto; a instituição logo abaixo. */}
+          <div className={cn("flex h-[88px] shrink-0 flex-col justify-center", railOpen ? "items-start gap-2 px-5" : "items-center")}>
+            <div className="relative">
+              {logo}
+              {railOpen && <BrandMarks version={whitelabel.platform.version} className="absolute left-full top-0 ml-1.5 text-[10px]" />}
+            </div>
+            {railOpen && (
+              <p className="max-w-full truncate text-[10.5px] font-semibold uppercase leading-none tracking-[0.2em] text-sidebar-foreground/60">{whitelabel.institution.hospitalName}</p>
+            )}
+          </div>
+
+          <div className={cn("flex-1 overflow-y-auto overflow-x-hidden pb-2", !railOpen && "flex flex-col items-center gap-1.5 pt-2")}>
+            {railOpen ? (
+              <div className="px-3 pb-1">
+                <button
+                  type="button"
+                  onClick={() => setShowBank(true)}
+                  className="app-glass-surface flex h-9 w-full items-center gap-2 overflow-hidden rounded-xl border border-border/60 px-3 text-left text-[13px] text-sidebar-foreground/55 transition-all duration-200 hover:border-primary/40 hover:text-sidebar-foreground"
+                >
+                  <UserRoundSearch className="h-4 w-4 shrink-0 text-primary/80" />
+                  <span className="truncate">Buscar paciente</span>
+                </button>
+              </div>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" onClick={() => setShowBank(true)} aria-label="Buscar paciente" className={RAIL_BUTTON}><UserRoundSearch className="h-[18px] w-[18px]" /></button>
+                </TooltipTrigger>
+                <TooltipContent side="right"><p className="text-xs">Buscar paciente</p></TooltipContent>
+              </Tooltip>
+            )}
+            {groups.map((g) => {
+              if (railOpen) return renderGroupSection(g);
+              if (g.key !== "documentos") return renderGroupButton(g);
+              const Icon = g.icon;
+              return (
+                <Tooltip key={g.key}>
+                  <TooltipTrigger asChild>
+                    <button aria-label="Documentos" aria-expanded={docsOpen} onClick={() => setDocsOpen((v) => !v)} className={cn(RAIL_BUTTON, (docsOpen || g.items.some(isItemActive)) && "bg-sidebar-accent text-sidebar-foreground")}>
+                      <Icon className="h-[18px] w-[18px]" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right"><p className="text-xs font-semibold">DOCUMENTOS</p><p className="text-[11px] text-muted-foreground">Abre ao lado, sem sair do mapa</p></TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </div>
+
+          <div className={cn("shrink-0 border-t border-sidebar-border/60 py-2", railOpen ? "px-2 space-y-1" : "flex flex-col items-center gap-1.5")}>
+            {railOpen ? (
+              <button
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                className="flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-[11px] font-semibold tracking-wide text-sidebar-foreground/70 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              >
+                {theme === "dark" ? <Sun className="h-4 w-4 opacity-80" /> : <Moon className="h-4 w-4 opacity-80" />}
+                <span>{theme === "dark" ? "TEMA CLARO" : "TEMA ESCURO"}</span>
+              </button>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button aria-label="Alterar tema" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className={RAIL_BUTTON}>
+                    {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right"><p className="text-xs font-semibold">{theme === "dark" ? "TEMA CLARO" : "TEMA ESCURO"}</p></TooltipContent>
+              </Tooltip>
+            )}
+            {renderAccountButton(true)}
+          </div>
+        </aside>
+      )}
+
+
+      {/* Painel de documentos: abre ao lado do menu, sem tirar o mapa da tela. */}
+      {!isMobile && docsOpen && (
+        <aside
+          aria-label="Documentos"
+          className="app-rail fixed inset-y-0 z-[59] flex flex-col print:hidden"
+          style={{ left: railOpen ? RAIL_OPEN_W : RAIL_CLOSED_W, width: DOCS_PANEL_W }}
+        >
+          <div className="flex h-[60px] shrink-0 items-center justify-between px-4">
+            <div>
+              <p className="text-[13px] font-bold tracking-tight text-sidebar-foreground">Documentos</p>
+              <p className="text-[10px] text-sidebar-foreground/50">Solicitações e modelos</p>
+            </div>
+            <button onClick={() => setDocsOpen(false)} aria-label="Fechar documentos" className={cn(RAIL_BUTTON, "h-8 w-8")}>
+              <XIcon className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-2 pb-3">
+            <p className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-[0.14em] text-sidebar-foreground/45">SOLICITAÇÃO AVULSA</p>
+            <button onClick={() => setLooseDietOpen(true)} className={DOCS_ROW}>
+              <Utensils className="h-4 w-4 shrink-0 opacity-80" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">Solicitação de dieta</span>
+                <span className="block truncate text-[10px] font-normal text-sidebar-foreground/50">Sem vincular a um paciente</span>
+              </span>
+            </button>
+            <p className="px-2.5 pb-1 pt-4 text-[10px] font-semibold tracking-[0.14em] text-sidebar-foreground/45">CATEGORIAS</p>
+            {DOC_CATEGORIES.map(([label, route]) => (
+              <button key={route} onClick={() => navigate(route)} className={cn(DOCS_ROW, pathname === route && "bg-sidebar-accent text-sidebar-foreground")}>
+                <FolderOpen className="h-4 w-4 shrink-0 opacity-70" />
+                <span className="flex-1 truncate">{label}</span>
+                <ChevronRight className="h-3.5 w-3.5 opacity-40" />
+              </button>
+            ))}
+          </div>
+          <div className="shrink-0 border-t border-sidebar-border/60 p-2">
+            <button onClick={() => navigate("/documents")} className={cn(DOCS_ROW, "justify-center text-sidebar-foreground/60")}>Abrir central de documentos</button>
+          </div>
+        </aside>
+      )}
+      {looseDietOpen && (
+        <DietReleaseDialog isOpen={looseDietOpen} onClose={() => setLooseDietOpen(false)} patient={LOOSE_PATIENT} />
+      )}
+
       <QuickChecklistDialog open={showChecklist} onOpenChange={setShowChecklist} />
+      <PatientBankPanel open={showBank} onOpenChange={setShowBank} />
       <QuickNotesDialog open={showNotes} onOpenChange={setShowNotes} />
       <MedicalCodesDialog open={showCodes} onOpenChange={setShowCodes} />
       <ChangeOwnPasswordDialog open={showChangePassword} onOpenChange={setShowChangePassword} />

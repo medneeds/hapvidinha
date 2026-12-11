@@ -10,9 +10,8 @@
 
 // ─── LOGOS ────────────────────────────────────────────────────────────────────
 // Importe os assets de logo aqui. Para white-label, substitua os imports.
-import networkLogoAsset from "@/assets/hapvida-logo-2026.png.asset.json";
-
-const networkLogo = networkLogoAsset.url;
+// Logo da rede: arquivo no próprio repositório (o antigo .asset.json só abria na hospedagem anterior).
+import networkLogo from "@/assets/hapvida-logo-2026.png";
 import hospitalLogo from "@/assets/hospital-guaras-logo.png";
 import hapmapLogo from "@/assets/hapmap-logo.png";
 
@@ -24,11 +23,11 @@ export const whitelabel = {
     /** Nome principal da plataforma (ex: "HapMap") */
     name: "HapMap",
     /** Versão exibida ao lado do nome */
-    version: "3.0",
+    version: "4.0",
     /** Nome completo para documentos e títulos */
     fullName: "HapMap 3.0",
     /** Slogan principal exibido na tela de login e loading */
-    slogan: "Tecnologia que valoriza seu tempo. Inteligência que salva vidas.",
+    slogan: "Tecnologia que valoriza a sua prática médica.",
     /** Texto de carregamento */
     loadingText: "Carregando",
   },
@@ -76,7 +75,7 @@ export const whitelabel = {
   // ── Créditos / Rodapé ──
   credits: {
     /** Nome do desenvolvedor/empresa */
-    developerName: "Medneeds",
+    developerName: "MedNeeds",
     /** Texto completo do rodapé de desenvolvimento */
     developerLabel: "Desenvolvido por",
     /** Assinatura do autor (usada em documentos impressos) */
