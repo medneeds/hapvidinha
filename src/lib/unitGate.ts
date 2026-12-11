@@ -10,7 +10,7 @@
 import { ROUTER_BASENAME } from "@/lib/basePath";
 
 const UNIT_SLUG = "hapmap";
-const CODE_HASH = "de259891f38a45e986ea41f205cf9f27fcf2ef51d6dd981794a4d5056876ff3f";
+export const CODE_HASH = "de259891f38a45e986ea41f205cf9f27fcf2ef51d6dd981794a4d5056876ff3f";
 const STORAGE_KEY = `passomed.unit-access.${UNIT_SLUG}`;
 const GATED_HOST = "hapmap.passomed.com.br";
 

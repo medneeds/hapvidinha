@@ -1,3 +1,4 @@
+import { REDIRECTING } from "@/lib/canonicalRedirect";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "next-themes";
 import { BrowserRouter } from "react-router-dom";
@@ -13,7 +14,7 @@ import "@fontsource/comfortaa/700.css";
 import "./index.css";
 import { ROUTER_BASENAME } from "@/lib/basePath";
 
-createRoot(document.getElementById("root")!).render(
+if (!REDIRECTING) createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
       <BrowserRouter basename={ROUTER_BASENAME}>
