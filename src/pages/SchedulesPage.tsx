@@ -151,6 +151,8 @@ export default function SchedulesPage() {
   const [password, setPassword] = useState("");
   const [checking, setChecking] = useState(false);
   const [gate, setGate] = useState("");
+  const [newPass, setNewPass] = useState("");
+  const [newPass2, setNewPass2] = useState("");
   const [group, setGroup] = useState("");
   const readOnly = mode === "profissional";
   // Demonstração: na primeira entrada, sem nada guardado, carrega as escalas de exemplo do setor.
@@ -311,15 +313,42 @@ export default function SchedulesPage() {
     run(() => { setSchedule(publish(schedule, config.rules, reason, by)); setPubOpen(false); setPubPass(""); toast({ title: "Escala publicada" }); });
   };
 
+  // Ambiente em desenvolvimento: só o superadmin entra, e sempre com a senha administrativa
+  // (a mesma para Gestão e Profissional, guardada só como resumo cifrado no banco).
+  const [setup, setSetup] = useState(false);
+  const [confirm, setConfirm] = useState("");
   const enter = async (kind: "gestao" | "profissional") => {
-    if (!currentHospital) return;
+    if (!currentHospital || !released) return;
     setChecking(true); setGate("");
+    if (setup) {
+      if (password.length < 8) { setChecking(false); setGate("A senha precisa ter pelo menos 8 caracteres."); return; }
+      if (password !== confirm) { setChecking(false); setGate("As duas senhas não conferem."); return; }
+      const ok = (await setEscalasPassword(currentHospital.id, "gestao", password)) && (await setEscalasPassword(currentHospital.id, "profissional", password));
+      setChecking(false);
+      if (!ok) { setGate("Não foi possível guardar a senha agora. Tente de novo."); return; }
+      setPassword(""); setConfirm(""); setSetup(false); setAsking(null); setMode(kind);
+      toast({ title: "Senha administrativa definida", description: "Ela vale para Gestão e Profissional." });
+      return;
+    }
     const result = await unlockEscalas(currentHospital.id, kind, password);
     setChecking(false);
-    // Enquanto a senha não existe no banco, a gestão segue restrita aos usuários liberados.
-    if (result === "ok" || ((result === "sem_senha" || result === "indisponivel") && (kind === "profissional" || released))) { setPassword(""); setAsking(null); setMode(kind); return; }
-    setGate(result === "errada" ? "Senha incorreta." : "Acesso ainda não liberado para o seu usuário.");
+    if (result === "ok") { setPassword(""); setAsking(null); setMode(kind); return; }
+    if (result === "sem_senha") { setSetup(true); setPassword(""); setConfirm(""); setGate("Primeiro acesso: defina a senha administrativa do ambiente de Escalas."); return; }
+    setGate(result === "errada" ? "Senha incorreta." : result === "negado" ? "Acesso restrito ao superadmin." : "Não foi possível conferir a senha agora. Tente de novo.");
   };
+
+  if (!released) {
+    return (
+      <div className="app-glass-scope mx-auto grid min-h-[60vh] max-w-md place-items-center px-4 py-10">
+        <GlassPanel className="w-full p-6 text-center">
+          <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-primary/10 text-primary"><LockKeyhole className="h-5 w-5" /></span>
+          <p className={cn(LABEL)}>Escalas (MedNeeds)</p>
+          <h1 className="mt-1 text-lg font-bold tracking-tight">Ambiente em desenvolvimento</h1>
+          <p className="mt-1 text-xs text-muted-foreground">Por enquanto, o acesso é restrito ao superadmin.</p>
+        </GlassPanel>
+      </div>
+    );
+  }
 
   if (!mode) {
     const options = [
@@ -334,16 +363,17 @@ export default function SchedulesPage() {
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             {options.map(({ kind, icon: Icon, title, text }) => (
               <GlassPanel key={kind} className={cn("p-5 transition-all duration-200", asking === kind ? "border-primary/50 shadow-lg" : "hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg")}>
-                <button type="button" className="block w-full text-left" onClick={() => { setAsking(kind); setPassword(""); setGate(""); }}>
+                <button type="button" className="block w-full text-left" onClick={() => { setAsking(kind); setPassword(""); setConfirm(""); setGate(""); }}>
                   <span className="mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
                   <span className="flex items-center gap-1.5 text-base font-bold">{title}<LockKeyhole className="h-3.5 w-3.5 text-muted-foreground" /></span>
                   <span className="mt-1 block text-xs leading-snug text-muted-foreground">{text}</span>
                 </button>
                 {asking === kind && (
                   <form className="mt-4 space-y-2" onSubmit={(e) => { e.preventDefault(); void enter(kind); }}>
-                    <GlassField icon={KeyRound} type="password" autoFocus autoComplete="off" placeholder="Senha" aria-label={`Senha de ${title}`} value={password} onChange={(e) => setPassword(e.target.value)} />
+                    <GlassField icon={KeyRound} type="password" autoFocus autoComplete={setup ? "new-password" : "off"} placeholder={setup ? "Nova senha administrativa (mín. 8)" : "Senha administrativa"} aria-label={setup ? "Nova senha administrativa" : `Senha de ${title}`} value={password} onChange={(e) => setPassword(e.target.value)} />
+                    {setup && <GlassField icon={KeyRound} type="password" autoComplete="new-password" placeholder="Repita a senha" aria-label="Repita a senha administrativa" value={confirm} onChange={(e) => setConfirm(e.target.value)} />}
                     {gate && <p role="alert" className="text-xs font-medium text-destructive">{gate}</p>}
-                    <GlassAction primary type="submit" disabled={checking} className="w-full justify-center">{checking ? "Conferindo…" : "Entrar"}</GlassAction>
+                    <GlassAction primary type="submit" disabled={checking} className="w-full justify-center">{checking ? "Conferindo…" : setup ? "Definir senha e entrar" : "Entrar"}</GlassAction>
                   </form>
                 )}
               </GlassPanel>
@@ -885,17 +915,19 @@ export default function SchedulesPage() {
               <p className="mt-1 text-[11px] text-muted-foreground">Carrega equipe, turnos, padrão e a escala do mês de um arquivo, para Líderes e Porta de uma vez.</p>
             </div>
             <div>
-              <p className={cn(LABEL, "mb-1")}>Senhas do ambiente</p>
-              <div className="flex flex-wrap gap-2">
-                {(["gestao", "profissional"] as const).map((kind) => (
-                  <GlassAction key={kind} icon={KeyRound} className="h-9 px-3 text-xs" onClick={async () => {
-                    const pass = window.prompt(`Nova senha de ${kind === "gestao" ? "Gestão" : "Profissional"} (mínimo 4 caracteres):`);
-                    if (!pass || !currentHospital) return;
-                    const ok = await setEscalasPassword(currentHospital.id, kind, pass);
-                    toast(ok ? { title: "Senha definida" } : { title: "Não foi possível definir a senha", description: "A tabela de escalas ainda não foi criada no banco, ou o seu usuário não é administrador.", variant: "destructive" });
-                  }}>{kind === "gestao" ? "Senha da Gestão" : "Senha do Profissional"}</GlassAction>
-                ))}
-              </div>
+              <p className={cn(LABEL, "mb-1")}>Senha administrativa do ambiente</p>
+              <form className="flex flex-wrap items-center gap-2" onSubmit={async (e) => {
+                e.preventDefault();
+                if (!currentHospital) return;
+                if (newPass.length < 8 || newPass !== newPass2) { toast({ title: newPass.length < 8 ? "A senha precisa ter pelo menos 8 caracteres" : "As duas senhas não conferem", variant: "destructive" }); return; }
+                const ok = (await setEscalasPassword(currentHospital.id, "gestao", newPass)) && (await setEscalasPassword(currentHospital.id, "profissional", newPass));
+                setNewPass(""); setNewPass2("");
+                toast(ok ? { title: "Senha administrativa trocada", description: "Vale para Gestão e Profissional." } : { title: "Não foi possível trocar a senha", variant: "destructive" });
+              }}>
+                <GlassField icon={KeyRound} type="password" autoComplete="new-password" placeholder="Nova senha (mín. 8)" aria-label="Nova senha administrativa" value={newPass} onChange={(e) => setNewPass(e.target.value)} wrapperClassName="h-9 w-44" />
+                <GlassField icon={KeyRound} type="password" autoComplete="new-password" placeholder="Repita" aria-label="Repita a nova senha administrativa" value={newPass2} onChange={(e) => setNewPass2(e.target.value)} wrapperClassName="h-9 w-36" />
+                <GlassAction icon={KeyRound} type="submit" className="h-9 px-3 text-xs">Trocar senha</GlassAction>
+              </form>
             </div>
             <div>
               <p className={cn(LABEL, "mb-1")}>Esta semana é</p>

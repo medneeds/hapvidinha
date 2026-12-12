@@ -1,10 +1,9 @@
 import type { User } from "@supabase/supabase-js";
 
 /**
- * Ambiente de Escalas: recurso adicional, sempre com cadeado no menu. Enquanto a senha e os
- * perfis (gestor da escala, escalados) não existem no banco, só os usuários desta lista entram.
- * É uma trava de tela, não de segurança: quando houver dados de escala, a permissão passa a
- * ser conferida no servidor.
+ * Ambiente de Escalas: em desenvolvimento, liberado só para o superadmin (menu, página e entrada),
+ * sempre com a senha administrativa. No banco, esc_unlock, esc_set_password e a tabela esc_state
+ * conferem o mesmo usuário (public.esc_is_superadmin); manter as duas listas iguais.
  */
 const RELEASED_USERNAMES = ["artur.batista"];
 

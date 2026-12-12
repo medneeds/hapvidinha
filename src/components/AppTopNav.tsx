@@ -28,6 +28,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { verifyAdminPanelPassword } from "@/utils/adminPanelPassword";
 import { useAuth } from "@/contexts/AuthContext";
+import { canAccessSchedules } from "@/lib/schedulesAccess";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnitChecklist } from "@/hooks/useUnitChecklist";
 import { usePendingPasswordResets } from "@/hooks/usePendingPasswordResets";
@@ -197,7 +198,8 @@ export function AppTopNav() {
     ],
   });
 
-  groups.push({
+  // Escalas: ambiente em desenvolvimento, visível só para o superadmin (src/lib/schedulesAccess.ts).
+  if (canAccessSchedules(user)) groups.push({
     key: "escalas",
     title: "ESCALAS",
     description: "Escala do setor, com acesso por senha",

@@ -64,10 +64,10 @@ export interface EscalaGroup { id: string; name: string }
 export const defaultGroups = (department: string): EscalaGroup[] =>
   /URG|EMERG/i.test(department) && /ADULT/i.test(department) ? [{ id: "", name: "Líderes" }, { id: "porta", name: "Porta" }] : [{ id: "", name: "Escala do setor" }];
 
-export type UnlockResult = "ok" | "errada" | "sem_senha" | "indisponivel";
+export type UnlockResult = "ok" | "errada" | "sem_senha" | "negado" | "indisponivel";
 const rpc = (fn: string, args: Record<string, unknown>) => (supabase as unknown as { rpc: (f: string, a: unknown) => Promise<{ data: unknown; error: unknown }> }).rpc(fn, args);
 export async function unlockEscalas(unit: string, kind: "gestao" | "profissional", password: string): Promise<UnlockResult> {
-  try { const { data, error } = await rpc("esc_unlock", { p_unit: unit, p_kind: kind, p_password: password }); return !error && (data === "ok" || data === "errada" || data === "sem_senha") ? data : "indisponivel"; } catch { return "indisponivel"; }
+  try { const { data, error } = await rpc("esc_unlock", { p_unit: unit, p_kind: kind, p_password: password }); return !error && (data === "ok" || data === "errada" || data === "sem_senha" || data === "negado") ? data : "indisponivel"; } catch { return "indisponivel"; }
 }
 export async function setEscalasPassword(unit: string, kind: "gestao" | "profissional", password: string): Promise<boolean> {
   try { const { error } = await rpc("esc_set_password", { p_unit: unit, p_kind: kind, p_password: password }); return !error; } catch { return false; }
