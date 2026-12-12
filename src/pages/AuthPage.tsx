@@ -23,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { publicUrl } from "@/lib/basePath";
 
 // Validação: username só aceita letras maiúsculas (A-Z) e números
 const loginSchema = z.object({
@@ -40,27 +39,46 @@ const loginSchema = z.object({
 
 type AuthMode = "login" | "individual-signup" | "forgot-password";
 
-const AUTH_PHOTOS = [1, 2, 3, 4, 5].map((n) => publicUrl(`/login-bg-${n}.jpg`));
-
-/** Fundo do login: fotos que se alternam devagar, começando de uma diferente a cada visita. */
-function AuthPhoto() {
-  const [index, setIndex] = useState(() => {
-    try {
-      const next = (Number(localStorage.getItem("login.photo") ?? "-1") + 1) % AUTH_PHOTOS.length;
-      localStorage.setItem("login.photo", String(next));
-      return next;
-    } catch { return 0; }
-  });
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setIndex((i) => (i + 1) % AUTH_PHOTOS.length), 14000);
-    return () => window.clearInterval(timer);
-  }, []);
+/**
+ * Fundo do login: composição abstrata em vidro, sem fotos. Ondas de fluxo correm devagar,
+ * um pulso de sinal atravessa a tela de tempos em tempos e formas translúcidas (losangos,
+ * como o da marca, e círculos) flutuam com desfoque. Tudo para quando o sistema pede menos movimento.
+ */
+function AuthAmbient() {
+  const waves = [
+    { d: "M-100 520 C 200 440, 420 600, 720 520 S 1240 440, 1540 520", o: 0.16, w: 1.2, dur: "38s" },
+    { d: "M-100 610 C 240 540, 480 690, 780 610 S 1280 540, 1540 610", o: 0.1, w: 1, dur: "52s" },
+    { d: "M-100 430 C 180 370, 460 500, 760 430 S 1220 360, 1540 430", o: 0.08, w: 0.8, dur: "64s" },
+  ];
   return (
-    <div aria-hidden className="auth-photo">
-      {AUTH_PHOTOS.map((src, i) => (
-        <div key={src} className="auth-photo-layer" style={{ backgroundImage: i === index || i === (index + AUTH_PHOTOS.length - 1) % AUTH_PHOTOS.length ? `url(${src})` : undefined, opacity: i === index ? 1 : 0 }} />
-      ))}
+    <div aria-hidden className="auth-ambient">
+      <svg className="auth-ambient-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="authPulse" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+            <stop offset="0.75" stopColor="#bfe7ff" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0.95" />
+          </linearGradient>
+          <radialGradient id="authFade" cx="50%" cy="50%" r="70%">
+            <stop offset="0.55" stopColor="#fff" stopOpacity="1" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </radialGradient>
+          <mask id="authMask"><rect width="1440" height="900" fill="url(#authFade)" /></mask>
+        </defs>
+        <g mask="url(#authMask)" fill="none" strokeLinecap="round">
+          {waves.map((w, i) => (
+            <path key={i} d={w.d} stroke="#ffffff" strokeOpacity={w.o} strokeWidth={w.w} className="auth-wave" style={{ animationDuration: w.dur }} />
+          ))}
+          {/* Pulso de sinal: um traço curto e luminoso que percorre a onda principal. */}
+          <path d={waves[0].d} stroke="url(#authPulse)" strokeWidth="1.8" className="auth-pulse" pathLength={100} />
+          <path d={waves[1].d} stroke="url(#authPulse)" strokeWidth="1.2" className="auth-pulse auth-pulse-late" pathLength={100} />
+        </g>
+      </svg>
+      <span className="auth-shape auth-shape-diamond auth-shape-desk" style={{ top: "9%", left: "6%", width: 110, height: 110 }} />
+      <span className="auth-shape auth-shape-orb" style={{ bottom: "-6%", left: "22%", width: 260, height: 260, animationDelay: "-6s" }} />
+      <span className="auth-shape auth-shape-diamond auth-shape-thin auth-shape-desk" style={{ top: "8%", right: "38%", width: 54, height: 54, animationDelay: "-11s" }} />
+      <span className="auth-shape auth-shape-orb" style={{ top: "-8%", right: "-4%", width: 240, height: 240, animationDelay: "-3s" }} />
+      <span className="auth-shape auth-shape-diamond auth-shape-thin" style={{ bottom: "12%", right: "6%", width: 70, height: 70, animationDelay: "-15s" }} />
     </div>
   );
 }
@@ -270,35 +288,15 @@ export default function AuthPage() {
           paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
         }}
       >
-        {/* Foto de fundo, bem discreta: fica atrás das luzes e partículas e some nas bordas.
-            As fotos ficam em public/login-bg-1..5.jpg e se alternam (médica na UTI, médico na emergência). */}
-        <AuthPhoto />
+        {/* Fundo abstrato em vidro (ondas de fluxo, pulso de sinal e formas translúcidas). */}
+        <AuthAmbient />
         {/* Animated background elements */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-1/4 -left-32 w-[600px] h-[600px] bg-white/5 rounded-full blur-3xl animate-pulse" />
           <div className="absolute bottom-1/4 -right-32 w-[600px] h-[600px] bg-white/5 rounded-full blur-3xl animate-pulse [animation-delay:1.5s]" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-white/3 rounded-full blur-3xl animate-pulse [animation-delay:3s]" />
           
-          {/* Floating particles */}
-          <div className="absolute top-[20%] left-[15%] w-2 h-2 bg-white/40 rounded-full animate-[float_6s_ease-in-out_infinite]" />
-          <div className="absolute top-[40%] right-[20%] w-1.5 h-1.5 bg-white/30 rounded-full animate-[float_8s_ease-in-out_infinite_1s]" />
-          <div className="absolute bottom-[30%] left-[25%] w-1 h-1 bg-white/50 rounded-full animate-[float_7s_ease-in-out_infinite_2s]" />
-          <div className="absolute top-[60%] right-[30%] w-2 h-2 bg-white/35 rounded-full animate-[float_9s_ease-in-out_infinite_1.5s]" />
-          <div className="absolute bottom-[20%] right-[15%] w-1.5 h-1.5 bg-white/45 rounded-full animate-[float_5s_ease-in-out_infinite_0.5s]" />
         </div>
-
-        {/* Enhanced grid pattern */}
-        <div 
-          className="absolute inset-0 opacity-[0.03]"
-          style={{
-            backgroundImage: `
-              linear-gradient(rgba(255,255,255,0.15) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255,255,255,0.15) 1px, transparent 1px)
-            `,
-            backgroundSize: '50px 50px',
-            animation: 'drift 60s linear infinite'
-          }}
-        />
 
         {/* DESKTOP: Split-screen layout - only mounted when viewport >= lg */}
         {isDesktop && (
