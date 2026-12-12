@@ -1,4 +1,12 @@
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { publicUrl } from "@/lib/basePath";
+
+/**
+ * Endereço completo do script das janelas de impressão (public/print-window.js). As janelas são
+ * blobs ou páginas em branco abertas pela página e herdam a política de segurança dela, que bloqueia
+ * script embutido (script-src 'self' no passomed.com.br): por isso abas e botões vêm desse arquivo.
+ */
+export const PRINT_WINDOW_SCRIPT = () => `${window.location.origin}${publicUrl("/print-window.js")}`;
 
 /**
  * Tabbed print window for the hemocomponent documents: every filled document becomes its own
@@ -129,42 +137,14 @@ export function buildHemoPrintHtml(docs: HemoPrintDoc[], meta: { patientName: st
       <p>${esc(label)} · emitido em ${esc(meta.issuedAt)} · ${docs.length} ${docs.length === 1 ? one : many}</p>
     </div>
     <div class="actions">
-      ${docs.length > 1 ? `<button type="button" id="print-all">${esc(meta.printAll || `Imprimir todos (${docs.length})`)}</button>` : ""}
-      <button type="button" class="primary" id="print-one">Imprimir ${esc(meta.printOne || "este documento")}</button>
+      ${docs.length > 1 ? `<button type="button" id="print-all" data-print="all">${esc(meta.printAll || `Imprimir todos (${docs.length})`)}</button>` : ""}
+      <button type="button" class="primary" id="print-one" data-print="one">Imprimir ${esc(meta.printOne || "este documento")}</button>
     </div>
   </div>
   <nav role="tablist">${tabs}</nav>
 </header>
 <main>${sections}</main>
-<script>
-  (function () {
-    var docs = Array.prototype.slice.call(document.querySelectorAll(".doc"));
-    var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
-    function current() {
-      var k = location.hash.replace(/^#\\/?/, "");
-      return docs.some(function (d) { return d.dataset.key === k; }) ? k : docs[0] && docs[0].dataset.key;
-    }
-    function show() {
-      var k = current();
-      docs.forEach(function (d) { d.classList.toggle("active", d.dataset.key === k); });
-      tabs.forEach(function (t) {
-        var on = t.dataset.key === k;
-        t.classList.toggle("active", on);
-        t.setAttribute("aria-selected", on ? "true" : "false");
-        if (on) t.scrollIntoView({ block: "nearest", inline: "nearest" });
-      });
-      window.scrollTo(0, 0);
-    }
-    function print(mode) { document.body.dataset.print = mode; window.print(); }
-    window.addEventListener("hashchange", show);
-    window.addEventListener("afterprint", function () { document.body.dataset.print = "one"; });
-    var one = document.getElementById("print-one");
-    var all = document.getElementById("print-all");
-    if (one) one.addEventListener("click", function () { print("one"); });
-    if (all) all.addEventListener("click", function () { print("all"); });
-    show();
-  })();
-</script>
+<script src="${esc(PRINT_WINDOW_SCRIPT())}"></script>
 </body>
 </html>`;
 }

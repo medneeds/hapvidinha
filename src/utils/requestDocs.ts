@@ -7,6 +7,7 @@ import { drawSpot, type DocLayout } from "@/utils/pdfOverlay";
 import { TREATMENT_KINDS, type TreatmentKind } from "@/data/requestTemplates";
 import layout from "./tcLayout.json";
 import { publicUrl } from "@/lib/basePath";
+import { PRINT_WINDOW_SCRIPT } from "@/utils/hemoPrint";
 
 /**
  * Documentos e solicitações do paciente.
@@ -147,7 +148,7 @@ function pageShell(title: string, heading: string, stripFields: [string, string]
   const now = new Date();
   const stamp = `${now.toLocaleDateString("pt-BR")} às ${now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${PRINT_CSS}</style></head><body>
-<div class="bar"><button onclick="window.print()">Imprimir</button><button onclick="window.close()">Fechar</button></div>
+<div class="bar"><button type="button" data-action="print">Imprimir</button><button type="button" data-action="close">Fechar</button></div>
 <div class="page">
   <div class="watermark"><img src="${escapeHtml(logo)}" alt="" /></div>
   <div class="header"><img src="${escapeHtml(logo)}" alt="" /></div>
@@ -158,7 +159,7 @@ function pageShell(title: string, heading: string, stripFields: [string, string]
     <div class="address">${escapeHtml(whitelabel.institution.hospitalName)}<br/>${escapeHtml(HOSPITAL.address)}</div>
     <div class="meta">${escapeHtml(whitelabel.credits.footerText)}<br/>${escapeHtml(stamp)}</div>
   </div></div>
-</div></body></html>`;
+</div><script src="${escapeHtml(PRINT_WINDOW_SCRIPT())}"></script></body></html>`;
 }
 
 const patientStrip = (b: ReturnType<typeof patientBasics>): [string, string][] => [
