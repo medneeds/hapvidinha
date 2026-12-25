@@ -124,9 +124,21 @@ export async function readAttachment(file: File): Promise<AdmissionAttachment> {
 }
 
 const ADMISSION_FUNCTIONS = ["swift-handler", "extract-admission-data"] as const;
-/** Endereço inexistente: 404, ou falha de rede (o 404 do servidor vem sem liberação para o navegador). */
-const isMissingFunction = (error: unknown) =>
-  (error as any)?.context?.status === 404 || (error as Error)?.name === "FunctionsFetchError";
+/**
+ * Endereço inexistente: 404, falha de rede (o 404 do servidor vem sem liberação para o navegador)
+ * ou o 500 do servidor próprio da VPS, que responde "worker boot error" quando a função não existe.
+ */
+const isMissingFunction = async (error: unknown) => {
+  const status = (error as any)?.context?.status;
+  if (status === 404 || (error as Error)?.name === "FunctionsFetchError") return true;
+  if (status !== 500 && status !== 503) return false;
+  try {
+    const body = await (error as any).context.clone().text();
+    return /boot error|entrypoint|not found/i.test(body);
+  } catch {
+    return false;
+  }
+};
 
 /** Junta o texto colado e os anexos e pede à IA a sugestão de preenchimento. */
 export async function suggestAdmission(input: { text: string; attachments: AdmissionAttachment[] }): Promise<AdmissionSuggestion> {
@@ -136,7 +148,7 @@ export async function suggestAdmission(input: { text: string; attachments: Admis
   // A função foi publicada no painel do Supabase com o endereço "swift-handler" (o nome exibido é
   // extract-admission-data, mas o endereço é fixado na criação). Tenta os dois, nessa ordem.
   let { data, error } = await supabase.functions.invoke(ADMISSION_FUNCTIONS[0], { body });
-  if (error && isMissingFunction(error)) ({ data, error } = await supabase.functions.invoke(ADMISSION_FUNCTIONS[1], { body }));
+  if (error && (await isMissingFunction(error))) ({ data, error } = await supabase.functions.invoke(ADMISSION_FUNCTIONS[1], { body }));
   if (error) {
     let message = "Não foi possível organizar a admissão. Tente novamente.";
     // Sem mensagem própria da função, mostra o motivo técnico para o suporte localizar a causa.
