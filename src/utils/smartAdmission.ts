@@ -1,3 +1,4 @@
+import { setupPdfWorker } from "@/lib/pdfWorker";
 import { supabase } from "@/integrations/supabase/client";
 import { imageFileToDataUrl } from "@/utils/recognizePatientAdminData";
 import { parseItem } from "@/utils/itemStatus";
@@ -72,8 +73,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 async function readPdf(file: File): Promise<Pick<AdmissionAttachment, "text" | "images" | "pages">> {
   const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const { default: workerUrl } = await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url");
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  await setupPdfWorker(pdfjs);
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const pages: number = pdf.numPages;
   const parts: string[] = [];

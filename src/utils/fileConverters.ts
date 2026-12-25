@@ -1,3 +1,4 @@
+import { setupPdfWorker } from "@/lib/pdfWorker";
 import imageCompression from "browser-image-compression";
 import { PDFDocument } from "pdf-lib";
 
@@ -70,8 +71,7 @@ export async function imagesToPdf(files: File[], filename = "imagens.pdf"): Prom
 export async function pdfToImages(file: File, scale = 2): Promise<File[]> {
   // Legacy build: polyfills newer Map/WeakMap methods that the modern build needs and many browsers lack.
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const { default: workerUrl } = await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url");
-  (pdfjs as any).GlobalWorkerOptions.workerSrc = workerUrl;
+  await setupPdfWorker(pdfjs);
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await (pdfjs as any).getDocument({ data }).promise;
   const out: File[] = [];

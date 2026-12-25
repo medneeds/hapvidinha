@@ -1,4 +1,4 @@
-import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { setupPdfWorker } from "@/lib/pdfWorker";
 import { publicUrl } from "@/lib/basePath";
 
 /**
@@ -28,7 +28,7 @@ export interface HemoPrintDoc {
 /** Rasterizes every page of a filled PDF (≈200 dpi) for the print window. */
 export async function renderPdfPages(bytes: Uint8Array, scale = 2.8): Promise<HemoPrintPage[]> {
   const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  await setupPdfWorker(pdfjs);
   const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
   const pages: HemoPrintPage[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
